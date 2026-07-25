@@ -53,14 +53,25 @@ const clientDir = [
   path.join(process.cwd(), "dist"),
 ].find((dir) => fs.existsSync(path.join(dir, "index.html")));
 
-if (clientDir) {
-  // Serve hashed assets and other files from the Vite build. Disable the
-  // automatic directory index — on Vercel a rewrite-backed "/" does not
-  // reliably resolve through express.static's index lookup.
-  app.use(express.static(clientDir, { index: false }));
+app.use((req, res, next) => {
+  res.setHeader("x-smat-client", clientDir ? "yes" : "no");
+  next();
+});
 
-  const sendApp = (_req, res) => res.sendFile(path.join(clientDir, "index.html"));
-  app.get("/", sendApp);
+if (clientDir) {
+  const indexHtml = path.join(clientDir, "index.html");
+  const sendApp = (_req, res) => res.sendFile(indexHtml);
+
+  // Handle the landing page before static middleware. Express 5 + Vercel rewrites
+  // have been unreliable for app.get("/") alone.
+  app.use((req, res, next) => {
+    if (req.method === "GET" && (req.path === "/" || req.path === "")) {
+      return sendApp(req, res);
+    }
+    next();
+  });
+
+  app.use(express.static(clientDir, { index: false, fallthrough: true }));
   app.get("/index.html", sendApp);
 } else {
   console.warn("No client build in dist/ - run `npm run build`. Serving the API only.");
