@@ -16,8 +16,23 @@ if (process.env.VERCEL) app.set("trust proxy", 1);
 app.use(cors());
 app.use(express.json());
 
+/**
+ * Vercel rewrites every request to /api. Depending on the runtime, Express may
+ * see the original path ("/") or the rewrite target ("/api"). Treat both as the
+ * app root so the landing page is not a JSON 404.
+ */
+app.use((req, _res, next) => {
+  if (req.url === "/api" || req.url === "/api/") {
+    req.url = "/";
+  } else if (req.url.startsWith("/api?") ) {
+    req.url = `/${req.url.slice(4)}`; // keeps ?query
+  }
+  next();
+});
+
 /** The API surface. Anything outside these prefixes belongs to the React app. */
 const API = { "/auth": authRouter, "/sessions": sessionsRouter, "/attendance": attendanceRouter };
+
 
 for (const [prefix, router] of Object.entries(API)) app.use(prefix, router);
 
