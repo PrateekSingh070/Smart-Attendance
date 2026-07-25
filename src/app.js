@@ -1,56 +1,66 @@
+import "dotenv/config";
 import express from "express";
 import cors from "cors";
-import fs from "fs";
-import { fileURLToPath } from "url";
-import path from "path";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-import authRoutes from "./routes/auth.routes.js";
-import sessionRoutes from "./routes/session.routes.js";
-import attendanceRoutes from "./routes/attendance.routes.js";
+import authRouter from "./auth.js";
+import sessionsRouter from "./sessions.js";
+import attendanceRouter from "./attendance.js";
 
 const app = express();
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-/** Behind Vercel / proxies (needed for secure cookies / IP if you add them later) */
-if (process.env.VERCEL) {
-  app.set("trust proxy", 1);
-}
+if (process.env.VERCEL) app.set("trust proxy", 1);
 
 app.use(cors());
 app.use(express.json());
 
-function resolvePublicDir() {
-  const candidates = [
-    path.join(__dirname, "..", "public"),
-    path.join(process.cwd(), "public"),
-  ];
-  for (const dir of candidates) {
-    try {
-      if (fs.existsSync(dir)) return dir;
-    } catch {
-      /* ignore */
-    }
-  }
-  return path.join(process.cwd(), "public");
+/** The API surface. Anything outside these prefixes belongs to the React app. */
+const API = { "/auth": authRouter, "/sessions": sessionsRouter, "/attendance": attendanceRouter };
+
+for (const [prefix, router] of Object.entries(API)) app.use(prefix, router);
+
+const isApiPath = (path) =>
+  Object.keys(API).some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+
+/** The React app built by `npm run build`. Vercel and Docker resolve it differently. */
+const clientDir = [
+  path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist"),
+  path.join(process.cwd(), "dist"),
+].find((dir) => fs.existsSync(path.join(dir, "index.html")));
+
+if (clientDir) {
+  app.use(express.static(clientDir));
+} else {
+  console.warn("No client build in dist/ - run `npm run build`. Serving the API only.");
 }
 
-app.use(express.static(resolvePublicDir()));
-
-app.use("/auth", authRoutes);
-app.use("/sessions", sessionRoutes);
-app.use("/attendance", attendanceRoutes);
-
-app.use((_req, res) => {
-  res.status(404).json({ message: "Route not found" });
+/**
+ * A page request that got this far is a client-side route, so return the app
+ * shell and let React Router sort it out. Unmatched API paths must stay JSON,
+ * otherwise a typo in a request would answer with a page.
+ */
+app.use((req, res) => {
+  if (clientDir && req.method === "GET" && req.accepts("html") && !isApiPath(req.path)) {
+    res.sendFile(path.join(clientDir, "index.html"));
+  } else {
+    res.status(404).json({ message: "Route not found" });
+  }
 });
 
-app.use((err, _req, res, _next) => {
-  const status = err.status || 500;
-  res.status(status).json({
-    message: err.message || "Internal server error",
-    ...(process.env.NODE_ENV === "development" && { stack: err.stack }),
-  });
+/**
+ * Errors we raised ourselves carry a status and a message written for the user.
+ * Anything else is a bug or an outage, so it gets logged and the caller gets
+ * something generic rather than the internals of a failing driver.
+ */
+app.use((error, _req, res, _next) => {
+  if (error.status) {
+    res.status(error.status).json({ message: error.message });
+    return;
+  }
+  console.error(error);
+  res.status(500).json({ message: "Something went wrong, please try again" });
 });
 
 export default app;

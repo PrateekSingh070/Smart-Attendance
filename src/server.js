@@ -1,8 +1,5 @@
 import app from "./app.js";
-import "./config/env.js";
 
-const PORT = process.env.PORT || 3000;
+const port = process.env.PORT || 3000;
 
-app.listen(PORT, () => {
-  console.log(`🚀 SmartChirp running on port ${PORT}`);
-});
+app.listen(port, () => console.log(`SMAT listening on http://localhost:${port}`));

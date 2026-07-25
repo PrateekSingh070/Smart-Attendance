@@ -1,4 +1,5 @@
 node_modules/
+dist/
 .env
 .env.local
 .env*.local
@@ -6,3 +7,6 @@ node_modules/
 *.log
 *.out.log
 *.err.log
+
+# Personal interview prep, not part of the app
+SMAT_Interview_Guide.*

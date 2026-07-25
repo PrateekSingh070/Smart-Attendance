@@ -5,14 +5,14 @@ services:
     environment:
       POSTGRES_USER: user
       POSTGRES_PASSWORD: pass
-      POSTGRES_DB: smartchirp
+      POSTGRES_DB: smat
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./src/db/schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+      - ./src/schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U user -d smartchirp"]
+      test: ["CMD-SHELL", "pg_isready -U user -d smat"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -42,7 +42,7 @@ services:
       PORT: 3000
       JWT_SECRET: supersecretkey
       REDIS_URL: redis://redis:6379
-      DB_URL: postgres://user:pass@postgres:5432/smartchirp
+      DB_URL: postgres://user:pass@postgres:5432/smat
     ports:
       - "3000:3000"
 
