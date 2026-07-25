@@ -12,8 +12,12 @@ import Redis from "ioredis";
 function postgresUrl() {
   const names = ["DB_URL", "POSTGRES_URL", "DATABASE_URL", "POSTGRES_URL_NON_POOLING"];
   for (const name of names) {
-    // Neon's copy button appends channel_binding, which node-postgres can't negotiate.
-    const url = (process.env[name] || "").trim().replace(/[?&]channel_binding=require/gi, "");
+    let value = (process.env[name] || "").trim();
+    // Neon’s “psql” copy button wraps the URL: psql 'postgresql://…'
+    const wrapped = value.match(/psql\s+'([^']+)'/i) || value.match(/psql\s+"([^"]+)"/i);
+    if (wrapped) value = wrapped[1];
+    // Neon's copy button also appends channel_binding, which node-postgres can't negotiate.
+    const url = value.replace(/[?&]channel_binding=require/gi, "");
     if (/^postgres(ql)?:\/\/[^@]+@.+/i.test(url)) return url;
   }
   return "";

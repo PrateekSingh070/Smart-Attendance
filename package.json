@@ -11,10 +11,10 @@
     "preview": "vite preview",
     "start": "node src/server.js",
     "test": "node test/api.mjs",
-    "vercel-build": "vite build"
+    "vercel-build": "echo build already ran"
   },
   "engines": {
-    "node": "20.x"
+    "node": "24.x"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

@@ -31,7 +31,14 @@ const clientDir = [
 ].find((dir) => fs.existsSync(path.join(dir, "index.html")));
 
 if (clientDir) {
-  app.use(express.static(clientDir));
+  // Serve hashed assets and other files from the Vite build. Disable the
+  // automatic directory index — on Vercel a rewrite-backed "/" does not
+  // reliably resolve through express.static's index lookup.
+  app.use(express.static(clientDir, { index: false }));
+
+  const sendApp = (_req, res) => res.sendFile(path.join(clientDir, "index.html"));
+  app.get("/", sendApp);
+  app.get("/index.html", sendApp);
 } else {
   console.warn("No client build in dist/ - run `npm run build`. Serving the API only.");
 }
@@ -42,7 +49,7 @@ if (clientDir) {
  * otherwise a typo in a request would answer with a page.
  */
 app.use((req, res) => {
-  if (clientDir && req.method === "GET" && req.accepts("html") && !isApiPath(req.path)) {
+  if (clientDir && req.method === "GET" && !isApiPath(req.path) && !req.path.includes(".")) {
     res.sendFile(path.join(clientDir, "index.html"));
   } else {
     res.status(404).json({ message: "Route not found" });

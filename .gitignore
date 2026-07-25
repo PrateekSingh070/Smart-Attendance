@@ -10,3 +10,7 @@ dist/
 
 # Personal interview prep, not part of the app
 SMAT_Interview_Guide.*
+
+.env.vercel*
+.tmp-*
+.dburl.clean
