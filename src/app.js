@@ -16,6 +16,14 @@ if (process.env.VERCEL) app.set("trust proxy", 1);
 app.use(cors());
 app.use(express.json());
 
+/** Temporary: surface how Vercel presents the request so we can fix "/" routing. */
+app.use((req, res, next) => {
+  res.setHeader("x-smat-url", req.url || "");
+  res.setHeader("x-smat-path", req.path || "");
+  res.setHeader("x-smat-original", req.originalUrl || "");
+  next();
+});
+
 /**
  * Vercel rewrites every request to /api. Depending on the runtime, Express may
  * see the original path ("/") or the rewrite target ("/api"). Treat both as the
@@ -24,7 +32,7 @@ app.use(express.json());
 app.use((req, _res, next) => {
   if (req.url === "/api" || req.url === "/api/") {
     req.url = "/";
-  } else if (req.url.startsWith("/api?") ) {
+  } else if (req.url.startsWith("/api?")) {
     req.url = `/${req.url.slice(4)}`; // keeps ?query
   }
   next();
